@@ -2,7 +2,7 @@
 
 Coffre de mots de passe auto-hébergé où **tout le chiffrement a lieu dans le navigateur ou l'extension**. Le serveur ne reçoit jamais le mot de passe maître, ni la Secret Key, ni aucune clé, ni aucune donnée du coffre en clair : il stocke des blocs chiffrés, authentifie, limite les tentatives et journalise.
 
-Projet de portfolio, conçu à partir des pratiques de Bitwarden et 1Password et des recommandations OWASP (ASVS 4.0 niveau 2).
+Projet de portfolio, conçu à partir des pratiques de Bitwarden et 1Password et des recommandations OWASP (ASVS 4.0 niveau 2). **Fiche du projet :** [dev-chris06.github.io/projets/password-manager.html](https://dev-chris06.github.io/projets/password-manager.html) — l'application est auto-hébergée, il n'y a donc pas de démo publique.
 
 ![Le coffre déverrouillé](docs/images/04-coffre.png)
 
