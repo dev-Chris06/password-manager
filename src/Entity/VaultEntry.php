@@ -33,7 +33,8 @@ class VaultEntry
     #[ORM\Column(name: 'ciphertext', type: Types::TEXT, length: 16_777_215)]
     private string $blob;
 
-    #[ORM\Column(options: ['unsigned' => true])]
+    #[ORM\Version]
+    #[ORM\Column(type: Types::INTEGER, options: ['unsigned' => true])]
     private int $version = 1;
 
     #[ORM\Column]
@@ -78,12 +79,11 @@ class VaultEntry
     }
 
     /**
-     * Replaces the blob and bumps the version used for optimistic conflict detection.
+     * Replaces the blob; Doctrine increments its version when the update is persisted.
      */
     public function replaceBlob(string $blob): void
     {
         $this->blob = $blob;
-        ++$this->version;
     }
 
     public function getCreatedAt(): \DateTimeImmutable

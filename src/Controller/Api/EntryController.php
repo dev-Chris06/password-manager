@@ -12,6 +12,7 @@ use App\Security\ApiRequestSubscriber;
 use App\Service\AuditLogger;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\OptimisticLockException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -124,7 +125,11 @@ final class EntryController extends AbstractController
         }
 
         $entry->replaceBlob($ciphertext);
-        $this->entityManager->flush();
+        try {
+            $this->entityManager->flush();
+        } catch (OptimisticLockException) {
+            return ApiRequestSubscriber::error(409, 'version_conflict');
+        }
         $this->auditLogger->log($user, 'entry_updated', $entry->getUuid()->toRfc4122());
 
         return new JsonResponse(self::summary($entry));

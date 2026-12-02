@@ -8,6 +8,8 @@ use App\Tests\Support\ApiTestTrait;
 use App\Tests\Support\TestAccount;
 use App\TwoFactor\TotpSecretCipher;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Event\PreFlushEventArgs;
+use Doctrine\ORM\Events;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
@@ -67,6 +69,52 @@ final class EntryControllerTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(409);
         self::assertSame(['error' => 'version_conflict'], $data);
+    }
+
+    public function testAnUpdateBetweenReadingAndWritingIsNotOverwritten(): void
+    {
+        $uuid = Uuid::v4();
+        self::api($this->client, 'POST', '/api/entries', ['uuid' => $uuid->toRfc4122(), 'ciphertext' => self::ciphertext()]);
+        $savedCiphertext = self::ciphertext();
+        $listener = new class($uuid, $savedCiphertext) {
+            public bool $saved = false;
+
+            public function __construct(private readonly Uuid $uuid, private readonly string $ciphertext)
+            {
+            }
+
+            public function preFlush(PreFlushEventArgs $event): void
+            {
+                if ($this->saved) {
+                    return;
+                }
+                $this->saved = true;
+                $event->getObjectManager()->getConnection()->executeStatement(
+                    'UPDATE vault_entry SET ciphertext = ?, version = version + 1 WHERE uuid = ?',
+                    [$this->ciphertext, $this->uuid->toBinary()],
+                );
+            }
+        };
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $events = $entityManager->getEventManager();
+        $events->addEventListener([Events::preFlush], $listener);
+
+        try {
+            $data = self::api($this->client, 'PUT', '/api/entries/'.$uuid->toRfc4122(), ['ciphertext' => self::ciphertext(), 'version' => 1]);
+
+            self::assertTrue($listener->saved);
+            self::assertResponseStatusCodeSame(409);
+            self::assertSame(['error' => 'version_conflict'], $data);
+            $stored = $entityManager->getConnection()->fetchAssociative(
+                'SELECT ciphertext, version FROM vault_entry WHERE uuid = ?',
+                [$uuid->toBinary()],
+            );
+            self::assertIsArray($stored);
+            self::assertSame($savedCiphertext, $stored['ciphertext']);
+            self::assertSame(2, (int) $stored['version']);
+        } finally {
+            $events->removeEventListener([Events::preFlush], $listener);
+        }
     }
 
     public function testAnotherAccountCanNeitherReadNorChangeTheEntries(): void

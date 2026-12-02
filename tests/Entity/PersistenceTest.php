@@ -43,7 +43,10 @@ final class PersistenceTest extends KernelTestCase
     public function testReplacingABlobBumpsTheVersion(): void
     {
         $entry = new VaultEntry(Uuid::v4(), UserFactory::create($this->entityManager), 'a');
+        $this->entityManager->persist($entry);
+        $this->entityManager->flush();
         $entry->replaceBlob('b');
+        $this->entityManager->flush();
 
         self::assertSame(2, $entry->getVersion());
         self::assertSame('b', $entry->getBlob());
